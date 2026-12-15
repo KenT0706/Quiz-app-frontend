@@ -167,6 +167,20 @@
         <!-- Use displayName instead of userId?.username -->
         <h6>{{ answer.displayName || answer.userName || answer.userId?.username || 'Anonymous' }}</h6>
         <p class="mb-0">{{ answer.answerText }}</p>
+
+<div v-if="showTranslation[answer._id]" class="translation mt-2">
+  <small class="text-muted d-block">English translation</small>
+  <p class="mb-0">{{ translations[answer._id] }}</p>
+</div>
+
+<button
+  v-if="containsChinese(answer.answerText)"
+  class="btn btn-outline-secondary btn-sm mt-2"
+  :disabled="translating[answer._id]"
+  @click="toggleTranslation(answer)"
+>
+  {{ translateButtonLabel(answer) }}
+</button>
         <small class="text-muted">
           Quiz Pin: {{ answer.quizPin }}
           <span v-if="answer.userName"> | From Answer: {{ answer.userName }}</span>
@@ -258,6 +272,9 @@ export default {
       editIndex: -1,
       deleteIndex: -1,
       quiz: null, // Add this to store quiz data
+      translations: {},
+showTranslation: {},
+translating: {},
     };
   },
   computed: {
@@ -521,6 +538,40 @@ async fetchOpenEndedAnswers() {
       this.question = { ...this.addedQuestions[index] };
       this.editIndex = index;
     },
+    containsChinese(text) {
+  return /[\u4e00-\u9fff]/.test(text || '');
+},
+translateButtonLabel(answer) {
+  if (this.translating[answer._id]) return 'Translating...';
+  return this.showTranslation[answer._id] ? 'Hide translation' : 'Translate to English';
+},
+async toggleTranslation(answer) {
+  const id = answer._id;
+
+  if (this.showTranslation[id]) {
+    this.showTranslation[id] = false;
+    return;
+  }
+
+  if (!this.translations[id]) {
+    if (answer.translatedText) {
+      this.translations[id] = answer.translatedText; // already cached in DB
+    } else {
+      this.translating[id] = true;
+      try {
+        const res = await api.translateAnswer(id);
+        this.translations[id] = res.data.translatedText;
+      } catch (error) {
+        console.error('Translate error:', error);
+        alert(error.response?.data?.message || 'Failed to translate answer');
+        return;
+      } finally {
+        this.translating[id] = false;
+      }
+    }
+  }
+  this.showTranslation[id] = true;
+},
     showDeleteConfirmation(index) {
       if (confirm("Are you sure you want to delete this question?")) {
         this.deleteIndex = index;

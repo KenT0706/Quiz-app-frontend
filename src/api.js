@@ -114,6 +114,9 @@ export default {
   getQuiz(quizId) {
     return api.get(`/quiz/${quizId}`);
   },
+  translateAnswer(answerId) {
+  return api.post(`/answers/${answerId}/translate`);
+},
   
   // Folder methods (fixed)
   getFolders,
